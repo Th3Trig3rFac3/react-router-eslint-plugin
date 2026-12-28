@@ -1,9 +1,14 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 
+import {
+  collectReturnAndThrowStatements,
+  functionFromDeclaration,
+  unwrap,
+} from "../utils/ast.js";
 import { createRule } from "../utils/create-rule.js";
 import { getExport } from "../utils/exports.js";
 import { getRouteModuleExports } from "../utils/route-module.js";
-import { matchesPattern, relativeFilename } from "../utils/settings.js";
+import { matchesAnyPattern, relativeFilename } from "../utils/settings.js";
 
 type Options = [
   {
@@ -13,21 +18,14 @@ type Options = [
   }?,
 ];
 
-function unwrap(node: TSESTree.Node): TSESTree.Node {
-  if (
-    node.type === "TSAsExpression" ||
-    node.type === "TSTypeAssertion" ||
-    node.type === "TSNonNullExpression" ||
-    node.type === "ChainExpression"
-  ) {
-    return unwrap(node.expression);
-  }
-  if (node.type === "AwaitExpression") return unwrap(node.argument);
-  return node;
+function unwrapWithAwait(node: TSESTree.Node): TSESTree.Node {
+  const expression = unwrap(node);
+  if (expression.type === "AwaitExpression") return unwrapWithAwait(expression.argument);
+  return expression;
 }
 
 function isResponseExpression(node: TSESTree.Node, allowData: boolean): boolean {
-  const expression = unwrap(node);
+  const expression = unwrapWithAwait(node);
 
   if (
     expression.type === "NewExpression" &&
@@ -46,71 +44,6 @@ function isResponseExpression(node: TSESTree.Node, allowData: boolean): boolean 
     callee.name === "replace" ||
     (allowData && callee.name === "data")
   );
-}
-
-function isFunctionNode(
-  node: TSESTree.Node | null | undefined,
-): node is
-  | TSESTree.FunctionDeclaration
-  | TSESTree.FunctionExpression
-  | TSESTree.ArrowFunctionExpression {
-  return (
-    node?.type === "FunctionDeclaration" ||
-    node?.type === "FunctionExpression" ||
-    node?.type === "ArrowFunctionExpression"
-  );
-}
-
-function getExportedFunction(
-  declaration: TSESTree.Node | undefined,
-):
-  | TSESTree.FunctionDeclaration
-  | TSESTree.FunctionExpression
-  | TSESTree.ArrowFunctionExpression
-  | undefined {
-  if (isFunctionNode(declaration)) return declaration;
-  if (declaration?.type === "VariableDeclarator" && isFunctionNode(declaration.init)) {
-    return declaration.init;
-  }
-  return undefined;
-}
-
-function collectReturns(
-  node: TSESTree.Node,
-  returns: TSESTree.ReturnStatement[],
-  throws: TSESTree.ThrowStatement[],
-): void {
-  if (node.type === "ReturnStatement") {
-    returns.push(node);
-    return;
-  }
-  if (node.type === "ThrowStatement") {
-    throws.push(node);
-    return;
-  }
-  if (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
-  ) {
-    return;
-  }
-
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent" || key === "loc" || key === "range" || key === "tokens") {
-      continue;
-    }
-    if (!value || value === node) continue;
-    if (Array.isArray(value)) {
-      for (const child of value) {
-        if (child && typeof child === "object" && "type" in child) {
-          collectReturns(child as TSESTree.Node, returns, throws);
-        }
-      }
-    } else if (typeof value === "object" && "type" in value) {
-      collectReturns(value as TSESTree.Node, returns, throws);
-    }
-  }
 }
 
 export const resourceRouteReturnsResponseRule = createRule<Options, "missingResponse">({
@@ -156,13 +89,8 @@ export const resourceRouteReturnsResponseRule = createRule<Options, "missingResp
         const filename = relativeFilename(context);
         const options = context.options[0] ?? {};
         if (
-          (options.files &&
-            !options.files.some(
-              (pattern) => filename && matchesPattern(filename, pattern),
-            )) ||
-          options.allowFiles?.some(
-            (pattern) => filename && matchesPattern(filename, pattern),
-          )
+          (options.files && !matchesAnyPattern(filename, options.files)) ||
+          matchesAnyPattern(filename, options.allowFiles)
         ) {
           return;
         }
@@ -170,21 +98,10 @@ export const resourceRouteReturnsResponseRule = createRule<Options, "missingResp
         for (const handlerName of ["loader", "action", "clientLoader", "clientAction"]) {
           const handler = getExport(routeExports, handlerName);
           if (!handler) continue;
-          const functionNode = getExportedFunction(handler.declaration);
+          const functionNode = functionFromDeclaration(handler.declaration);
           if (!functionNode) continue;
 
-          const returns: TSESTree.ReturnStatement[] = [];
-          const throws: TSESTree.ThrowStatement[] = [];
-          if (functionNode.body.type === "BlockStatement") {
-            collectReturns(functionNode.body, returns, throws);
-          } else {
-            returns.push({
-              type: "ReturnStatement",
-              argument: functionNode.body,
-              loc: functionNode.body.loc,
-              range: functionNode.body.range,
-            } as TSESTree.ReturnStatement);
-          }
+          const { returns, throws } = collectReturnAndThrowStatements(functionNode);
 
           const invalidReturn = returns.find(
             (statement) =>

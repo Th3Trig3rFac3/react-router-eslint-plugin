@@ -1,9 +1,10 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 
+import { findLocalDeclaration, functionFromDeclaration, unwrap } from "../utils/ast.js";
 import { createRule } from "../utils/create-rule.js";
 import { getExport } from "../utils/exports.js";
 import { getRouteModuleExports } from "../utils/route-module.js";
-import { matchesPattern, relativeFilename } from "../utils/settings.js";
+import { matchesAnyPattern, relativeFilename } from "../utils/settings.js";
 
 type Options = [
   {
@@ -12,73 +13,14 @@ type Options = [
   }?,
 ];
 
-type FunctionNode =
-  | TSESTree.FunctionDeclaration
-  | TSESTree.FunctionExpression
-  | TSESTree.ArrowFunctionExpression;
-
-function unwrap(node: TSESTree.Node): TSESTree.Node {
-  if (
-    node.type === "TSAsExpression" ||
-    node.type === "TSTypeAssertion" ||
-    node.type === "TSSatisfiesExpression" ||
-    node.type === "TSNonNullExpression" ||
-    node.type === "ChainExpression"
-  ) {
-    return unwrap(node.expression);
-  }
-  return node;
-}
-
-function getFunction(declaration: TSESTree.Node | undefined): FunctionNode | undefined {
-  const node = declaration ? unwrap(declaration) : undefined;
-  if (
-    node?.type === "FunctionDeclaration" ||
-    node?.type === "FunctionExpression" ||
-    node?.type === "ArrowFunctionExpression"
-  ) {
-    return node;
-  }
-  if (node?.type === "VariableDeclarator" && node.init) {
-    const initializer = unwrap(node.init);
-    if (
-      initializer.type === "FunctionExpression" ||
-      initializer.type === "ArrowFunctionExpression"
-    ) {
-      return initializer;
-    }
-  }
-  return undefined;
-}
-
-function findLocalDeclaration(
-  program: TSESTree.Program,
-  localName: string | undefined,
-): TSESTree.Node | undefined {
-  if (!localName) return undefined;
-  for (const statement of program.body) {
-    if (
-      (statement.type === "FunctionDeclaration" ||
-        statement.type === "ClassDeclaration") &&
-      statement.id?.name === localName
-    ) {
-      return statement;
-    }
-    if (statement.type !== "VariableDeclaration") continue;
-    const declaration = statement.declarations.find(
-      (item) => item.id.type === "Identifier" && item.id.name === localName,
-    );
-    if (declaration) return declaration;
-  }
-  return undefined;
-}
-
 function isFalse(node: TSESTree.Node | null): boolean {
   const expression = node ? unwrap(node) : undefined;
   return expression?.type === "Literal" && expression.value === false;
 }
 
-function isAlwaysFalse(node: FunctionNode): boolean {
+function isAlwaysFalse(
+  node: NonNullable<ReturnType<typeof functionFromDeclaration>>,
+): boolean {
   if (node.body.type !== "BlockStatement") return isFalse(node.body);
   const statements = node.body.body.filter(
     (statement) => statement.type !== "EmptyStatement",
@@ -133,14 +75,11 @@ export default createRule<Options, "alwaysFalse">({
         const options = context.options[0] ?? {};
         const filename = relativeFilename(context);
         const allowFiles = [...(options.allow ?? []), ...(options.allowFiles ?? [])];
-        if (
-          filename !== undefined &&
-          allowFiles.some((pattern) => matchesPattern(filename, pattern))
-        ) {
+        if (matchesAnyPattern(filename, allowFiles)) {
           return;
         }
 
-        const functionNode = getFunction(
+        const functionNode = functionFromDeclaration(
           shouldRevalidate.declaration ??
             findLocalDeclaration(program, shouldRevalidate.localName),
         );

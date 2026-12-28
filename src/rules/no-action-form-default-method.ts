@@ -1,7 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 
+import { jsxAttribute, jsxStringAttribute, jsxTagName } from "../utils/ast.js";
 import { createRule } from "../utils/create-rule.js";
-import { staticString } from "../utils/ast.js";
 import { getRouteModuleExports } from "../utils/route-module.js";
 
 type Options = [
@@ -11,38 +11,6 @@ type Options = [
     components?: string[];
   }?,
 ];
-
-function jsxAttribute(
-  node: TSESTree.JSXOpeningElement,
-  name: string,
-): TSESTree.JSXAttribute | undefined {
-  return node.attributes.find(
-    (attribute): attribute is TSESTree.JSXAttribute =>
-      attribute.type === "JSXAttribute" && attribute.name.name === name,
-  );
-}
-
-function jsxAttributeValue(
-  attribute: TSESTree.JSXAttribute | undefined,
-): string | undefined {
-  if (!attribute?.value) return undefined;
-  if (attribute.value.type === "Literal" && typeof attribute.value.value === "string") {
-    return attribute.value.value;
-  }
-  if (attribute.value.type === "JSXExpressionContainer") {
-    return staticString(attribute.value.expression as TSESTree.Node);
-  }
-  return undefined;
-}
-
-function jsxName(node: TSESTree.JSXTagNameExpression): string | undefined {
-  if (node.type === "JSXIdentifier") return node.name;
-  if (node.type === "JSXMemberExpression") {
-    const object = jsxName(node.object);
-    return object ? `${object}.${node.property.name}` : node.property.name;
-  }
-  return undefined;
-}
 
 function normalizePath(value: string): string {
   const normalized = value.replaceAll("\\", "/");
@@ -62,10 +30,11 @@ function isTargetedAction(
   return actionPaths.some((path) => normalizePath(path) === normalized);
 }
 
-export default createRule<Options, "missingMethod">({
+export default createRule<Options, "missingMethod" | "addPostMethod">({
   name: "no-action-form-default-method",
   meta: {
     type: "problem",
+    hasSuggestions: true,
     docs: {
       description:
         "require a method on Forms that target a statically known action route",
@@ -98,6 +67,7 @@ export default createRule<Options, "missingMethod">({
     messages: {
       missingMethod:
         'This Form targets a route with an action but omits method, so the browser defaults to GET. Add method="post" (or another intentional method), or allow an intentional GET action.',
+      addPostMethod: 'Add method="post" to submit via POST.',
     },
   },
   defaultOptions: [{}],
@@ -112,11 +82,11 @@ export default createRule<Options, "missingMethod">({
         const allowGetActions = options.allowGetActions;
         if (allowGetActions === true) return;
 
-        const name = jsxName(node.name);
+        const name = jsxTagName(node.name);
         if (!name || !(options.components ?? ["Form"]).includes(name)) return;
         if (jsxAttribute(node, "method")) return;
 
-        const action = jsxAttributeValue(jsxAttribute(node, "action"));
+        const action = jsxStringAttribute(node, "action");
         const hasCurrentAction = routeExports.named.has("action");
         if (!isTargetedAction(actionPaths, action, hasCurrentAction)) return;
 
@@ -128,7 +98,16 @@ export default createRule<Options, "missingMethod">({
           return;
         }
 
-        context.report({ node, messageId: "missingMethod" });
+        context.report({
+          node,
+          messageId: "missingMethod",
+          suggest: [
+            {
+              messageId: "addPostMethod",
+              fix: (fixer) => fixer.insertTextAfter(node.name, ' method="post"'),
+            },
+          ],
+        });
       },
     };
   },

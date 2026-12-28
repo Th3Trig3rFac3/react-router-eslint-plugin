@@ -40,12 +40,75 @@ ruleTester.run("no-invalid-route-exports", rule, {
     {
       filename: "app/routes/typo.tsx",
       code: `export const ErrorBoundry = () => null;`,
-      errors: [{ messageId: "invalidExport", data: { name: "ErrorBoundry" } }],
+      errors: [
+        {
+          messageId: "invalidExport",
+          data: { name: "ErrorBoundry" },
+          suggestions: [
+            {
+              messageId: "renameExport",
+              data: { name: "ErrorBoundry", candidate: "ErrorBoundary" },
+              output: `export const ErrorBoundary = () => null;`,
+            },
+          ],
+        },
+      ],
     },
     {
       filename: "app/routes/typo.tsx",
       code: `const value = true; export { value as laoder };`,
-      errors: [{ messageId: "invalidExport", data: { name: "laoder" } }],
+      errors: [
+        {
+          messageId: "invalidExport",
+          data: { name: "laoder" },
+          suggestions: [
+            {
+              messageId: "renameExport",
+              data: { name: "laoder", candidate: "loader" },
+              output: `const value = true; export { value as loader };`,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      filename: "app/routes/typo.tsx",
+      code: `const laoder = () => null; export { laoder };`,
+      errors: [
+        {
+          messageId: "invalidExport",
+          data: { name: "laoder" },
+          suggestions: [
+            {
+              messageId: "renameExport",
+              data: { name: "laoder", candidate: "loader" },
+              output: `const laoder = () => null; export { laoder as loader };`,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      filename: "app/routes/typo.tsx",
+      code: `export const ErrorBoundary = () => null; export const ErrorBoundry = () => null;`,
+      errors: [
+        {
+          messageId: "invalidExport",
+          data: { name: "ErrorBoundry" },
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      filename: "app/routes/typo.tsx",
+      code: `export const completelyCustomHelper = () => null;`,
+      errors: [
+        {
+          messageId: "invalidExport",
+          data: { name: "completelyCustomHelper" },
+          suggestions: [],
+        },
+      ],
     },
   ],
 });

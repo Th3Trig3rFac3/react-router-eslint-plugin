@@ -156,6 +156,40 @@ export function matchesPattern(filename: string, pattern: string): boolean {
   return regexes.some((regex) => regex.test(normalizedFilename));
 }
 
+export function matchesAnyPattern(
+  filename: string | undefined,
+  patterns: readonly string[] | undefined,
+): boolean {
+  return (
+    filename !== undefined &&
+    patterns !== undefined &&
+    patterns.some((pattern) => matchesPattern(filename, pattern))
+  );
+}
+
+export function matchesUrlPattern(pathValue: string, patternValue: string): boolean {
+  const normalize = (value: string): string => {
+    const [withoutQuery] = value.split(/[?#]/u, 1);
+    const normalized = (withoutQuery ?? value).replaceAll("\\", "/");
+    return normalized === ""
+      ? "/"
+      : normalized.startsWith("/")
+        ? normalized
+        : `/${normalized}`;
+  };
+  const pathParts = normalize(pathValue).split("/").filter(Boolean);
+  const patternParts = normalize(patternValue).split("/").filter(Boolean);
+  let pathIndex = 0;
+  for (const pattern of patternParts) {
+    if (pattern === "*") return true;
+    const actual = pathParts[pathIndex];
+    if (actual === undefined) return false;
+    if (!pattern.startsWith(":") && pattern !== actual) return false;
+    pathIndex += 1;
+  }
+  return pathIndex === pathParts.length;
+}
+
 export function relativeFilename(
   context: TSESLint.RuleContext<string, readonly unknown[]>,
 ): string | undefined {

@@ -2,14 +2,16 @@ import type { TSESTree } from "@typescript-eslint/utils";
 
 import { createRule } from "../utils/create-rule.js";
 import {
+  collectReturnAndThrowStatements,
   findLocalDeclaration,
   functionFromDeclaration,
   getProperty,
+  propertyName,
   unwrap,
 } from "../utils/ast.js";
 import { getExport } from "../utils/exports.js";
 import { getRouteModuleExports } from "../utils/route-module.js";
-import { matchesPattern, relativeFilename } from "../utils/settings.js";
+import { matchesAnyPattern, relativeFilename } from "../utils/settings.js";
 
 type Options = [
   {
@@ -18,43 +20,6 @@ type Options = [
     handlers?: string[];
   }?,
 ];
-
-function collectReturns(
-  node: TSESTree.Node,
-  returns: TSESTree.ReturnStatement[],
-  throws: TSESTree.ThrowStatement[],
-): void {
-  if (node.type === "ReturnStatement") {
-    returns.push(node);
-    return;
-  }
-  if (node.type === "ThrowStatement") {
-    throws.push(node);
-    return;
-  }
-  if (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
-  ) {
-    return;
-  }
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent" || key === "loc" || key === "range" || key === "tokens") {
-      continue;
-    }
-    if (!value || value === node) continue;
-    if (Array.isArray(value)) {
-      for (const child of value) {
-        if (child && typeof child === "object" && "type" in child) {
-          collectReturns(child as TSESTree.Node, returns, throws);
-        }
-      }
-    } else if (typeof value === "object" && "type" in value) {
-      collectReturns(value as TSESTree.Node, returns, throws);
-    }
-  }
-}
 
 function responseExpression(
   node: TSESTree.Node | null,
@@ -91,14 +56,7 @@ function hasContentType(headers: TSESTree.Node | undefined): boolean | undefined
   if (!object) return undefined;
   return object.properties.some((property) => {
     if (property.type !== "Property") return false;
-    const key = property.key;
-    const name =
-      key.type === "Identifier"
-        ? key.name
-        : key.type === "Literal" && typeof key.value === "string"
-          ? key.value
-          : undefined;
-    return name?.toLowerCase() === "content-type";
+    return propertyName(property.key)?.toLowerCase() === "content-type";
   });
 }
 
@@ -156,9 +114,8 @@ export default createRule<Options, "missingContentType">({
         const options = context.options[0] ?? {};
         const filename = relativeFilename(context);
         if (
-          !filename ||
-          !options.files?.some((pattern) => matchesPattern(filename, pattern)) ||
-          options.allowFiles?.some((pattern) => matchesPattern(filename, pattern))
+          !matchesAnyPattern(filename, options.files) ||
+          matchesAnyPattern(filename, options.allowFiles)
         ) {
           return;
         }
@@ -172,13 +129,7 @@ export default createRule<Options, "missingContentType">({
             info.declaration ?? findLocalDeclaration(program, info.localName),
           );
           if (!fn) continue;
-          const returns: TSESTree.ReturnStatement[] = [];
-          const throws: TSESTree.ThrowStatement[] = [];
-          if (fn.body.type === "BlockStatement") {
-            collectReturns(fn.body, returns, throws);
-          } else {
-            returns.push({ argument: fn.body } as TSESTree.ReturnStatement);
-          }
+          const { returns, throws } = collectReturnAndThrowStatements(fn);
           for (const statement of [...returns, ...throws]) {
             const response = responseExpression(statement.argument);
             if (!response) continue;

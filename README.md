@@ -78,7 +78,9 @@ export default [
 ```
 
 Install `@typescript-eslint/parser` alongside ESLint and the plugin when using
-this setup. See the [parser configuration guide](https://eslint.org/docs/latest/use/configure/parser)
+TypeScript or TSX (it is an optional peer dependency so JavaScript-only projects
+install zero extra dependencies). See the
+[parser configuration guide](https://eslint.org/docs/latest/use/configure/parser)
 for parser options and other supported parsers.
 
 For a reviewed, higher-signal policy bundle:
@@ -113,40 +115,40 @@ export default [
 
 ## Rules
 
-| Rule                                        | Purpose                                                                                                                                   | Config                 |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `consistent-route-module-extension`         | Enforce a configured extension policy for static route-module paths.                                                                      | Strict, opt-in         |
-| `no-action-form-default-method`             | Warn when a known action form omits `method` and therefore defaults to a browser GET.                                                     | Strict                 |
-| `no-action-only-routes`                     | Warn when a route exports an action but cannot handle a refreshed `GET` request. Intentional action-only resource routes can be excluded. | Recommended            |
-| `no-browser-only-imports-in-server-exports` | Disallow explicitly client-only imports used by server route exports.                                                                     | Strict                 |
-| `no-broad-action-origin`                    | Disallow universal or wildcard `allowedActionOrigins` entries.                                                                            | Strict, opt-in         |
-| `no-conflicting-route-exports`              | In the opt-in RSC preset, find mutually exclusive client/server route exports.                                                            | RSC opt-in             |
-| `no-conflicting-route-paths`                | Find exact duplicate sibling paths, including paths introduced through `prefix()`.                                                        | Recommended            |
-| `no-deprecated-react-router-api`            | Report APIs in the maintained React Router deprecation table with migration guidance.                                                     | Strict                 |
-| `no-duplicate-route-ids`                    | Find repeated explicit route IDs in a static route configuration.                                                                         | Recommended            |
-| `no-duplicate-route-params`                 | Find repeated parameter names in one effective route pattern.                                                                             | Recommended            |
-| `no-multiple-middleware-next`               | Disallow two unconditional `next()` calls in one middleware invocation.                                                                   | Strict                 |
-| `no-orphan-route-modules`                   | Find configured route-module files that are not referenced by the static route graph.                                                     | Strict                 |
-| `no-resource-route-client-navigation`       | Require document navigation for statically scoped resource-route targets.                                                                 | Strict, opt-in         |
-| `no-route-manifest-collision`               | Disallow a lazy route manifest path that collides with a configured route.                                                                | Strict, opt-in         |
-| `no-sensitive-error-output`                 | Disallow raw error stacks or unknown errors rendered by route error boundaries.                                                           | Strict, opt-in         |
-| `no-server-only-imports-in-client-exports`  | Disallow explicit server-only or Node imports reached by client route exports.                                                            | Strict                 |
-| `prefer-link-for-internal-navigation`       | Require `Link` instead of plain anchors for internal application navigation.                                                              | Strict                 |
-| `require-hydrate-fallback`                  | Warn when `clientLoader.hydrate = true` has no `HydrateFallback` export.                                                                  | Strict                 |
-| `require-outlet-for-child-routes`           | Warn when a configured parent with children has no statically visible outlet.                                                             | Strict                 |
-| `require-resource-content-type`             | Require `Content-Type` for explicitly scoped resource Responses with non-empty bodies.                                                    | Strict, opt-in         |
-| `require-route-error-boundary`              | Require an error boundary at explicitly configured application boundaries.                                                                | Strict, opt-in         |
-| `require-root-error-boundary`               | Require the root route to export an `ErrorBoundary`.                                                                                      | Recommended            |
-| `return-server-middleware-response`         | Warn when server middleware discards the response returned by `next()`.                                                                   | Strict                 |
-| `safe-should-revalidate`                    | Warn about trivially unconditional `shouldRevalidate` implementations that always return `false`.                                         | Strict                 |
-| `valid-route-config`                        | Validate statically understandable route helper calls and `RouteConfigEntry` object literals.                                             | Recommended            |
-| `splittable-route-module`                   | Warn about top-level mutable state that can prevent client route-module splitting.                                                        | Strict                 |
-| `valid-prerender-paths`                     | Validate static prerender paths and reject unresolved route parameters.                                                                   | Strict, opt-in         |
-| `valid-route-module`                        | Check that resolved route modules expose a meaningful route export.                                                                       | Strict                 |
-| `valid-route-module-path`                   | Check that static module paths referenced by `routes.ts` resolve to files.                                                                | Recommended            |
-| `valid-route-params`                        | Check direct loader/action parameter reads against a configured route path.                                                               | Strict, opt-in         |
-| `no-invalid-route-exports`                  | Find misspelled or unsupported route-module exports.                                                                                      | Strict                 |
-| `resource-route-returns-response`           | Require externally consumed resource routes to return a `Response`, with explicit file scoping.                                           | All only, opt-in scope |
+| Rule                                        | Purpose                                                                                                                                   | Config                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `consistent-route-module-extension`         | Enforce a configured extension policy for static route-module paths.                                                                      | Strict, opt-in, fixable     |
+| `no-action-form-default-method`             | Warn when a known action form omits `method` and therefore defaults to a browser GET.                                                     | Strict, suggestions         |
+| `no-action-only-routes`                     | Warn when a route exports an action but cannot handle a refreshed `GET` request. Intentional action-only resource routes can be excluded. | Recommended                 |
+| `no-browser-only-imports-in-server-exports` | Disallow explicitly client-only imports used by server route exports.                                                                     | Strict                      |
+| `no-broad-action-origin`                    | Disallow universal or wildcard `allowedActionOrigins` entries.                                                                            | Strict, opt-in              |
+| `no-conflicting-route-exports`              | In the opt-in RSC preset, find mutually exclusive client/server route exports.                                                            | RSC opt-in                  |
+| `no-conflicting-route-paths`                | Find exact duplicate sibling paths, including paths introduced through `prefix()`.                                                        | Recommended                 |
+| `no-deprecated-react-router-api`            | Report APIs in the maintained React Router deprecation table with migration guidance.                                                     | Strict, suggestions         |
+| `no-duplicate-route-ids`                    | Find repeated explicit route IDs in a static route configuration.                                                                         | Recommended                 |
+| `no-duplicate-route-params`                 | Find repeated parameter names in one effective route pattern.                                                                             | Recommended                 |
+| `no-multiple-middleware-next`               | Disallow two unconditional `next()` calls in one middleware invocation.                                                                   | Strict, suggestions         |
+| `no-orphan-route-modules`                   | Find configured route-module files that are not referenced by the static route graph.                                                     | Strict                      |
+| `no-resource-route-client-navigation`       | Require document navigation for statically scoped resource-route targets.                                                                 | Strict, opt-in, suggestions |
+| `no-route-manifest-collision`               | Disallow a lazy route manifest path that collides with a configured route.                                                                | Strict, opt-in              |
+| `no-sensitive-error-output`                 | Disallow raw error stacks or unknown errors rendered by route error boundaries.                                                           | Strict, opt-in              |
+| `no-server-only-imports-in-client-exports`  | Disallow explicit server-only or Node imports reached by client route exports.                                                            | Strict                      |
+| `prefer-link-for-internal-navigation`       | Require `Link` instead of plain anchors for internal application navigation.                                                              | Strict, suggestions         |
+| `require-hydrate-fallback`                  | Warn when `clientLoader.hydrate = true` has no `HydrateFallback` export.                                                                  | Strict                      |
+| `require-outlet-for-child-routes`           | Warn when a configured parent with children has no statically visible outlet.                                                             | Strict                      |
+| `require-resource-content-type`             | Require `Content-Type` for explicitly scoped resource Responses with non-empty bodies.                                                    | Strict, opt-in              |
+| `require-route-error-boundary`              | Require an error boundary at explicitly configured application boundaries.                                                                | Strict, opt-in              |
+| `require-root-error-boundary`               | Require the root route to export an `ErrorBoundary`.                                                                                      | Recommended                 |
+| `return-server-middleware-response`         | Warn when server middleware discards the response returned by `next()`.                                                                   | Strict, suggestions         |
+| `safe-should-revalidate`                    | Warn about trivially unconditional `shouldRevalidate` implementations that always return `false`.                                         | Strict                      |
+| `valid-route-config`                        | Validate statically understandable route helper calls and `RouteConfigEntry` object literals.                                             | Recommended                 |
+| `splittable-route-module`                   | Warn about top-level mutable state that can prevent client route-module splitting.                                                        | Strict, fixable             |
+| `valid-prerender-paths`                     | Validate static prerender paths and reject unresolved route parameters.                                                                   | Strict, opt-in              |
+| `valid-route-module`                        | Check that resolved route modules expose a meaningful route export.                                                                       | Strict                      |
+| `valid-route-module-path`                   | Check that static module paths referenced by `routes.ts` resolve to files.                                                                | Recommended                 |
+| `valid-route-params`                        | Check direct loader/action parameter reads against a configured route path.                                                               | Strict, opt-in, suggestions |
+| `no-invalid-route-exports`                  | Find misspelled or unsupported route-module exports.                                                                                      | Strict, suggestions         |
+| `resource-route-returns-response`           | Require externally consumed resource routes to return a `Response`, with explicit file scoping.                                           | All only, opt-in scope      |
 
 `resource-route-returns-response` is intentionally excluded from `recommended`
 and `strict`. React Router supports resource routes consumed through fetchers or
@@ -328,12 +330,12 @@ Pattern semantics:
 
 | Component    | Current support policy                                                                                                                |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js      | `^22.23.5 \|\| ^24.22.3 \|\| ^26.13.1`                                                                                                |
+| Node.js      | `^22.24.0 \|\| ^24.24.0 \|\| ^26.15.0`                                                                                                |
 | ESLint       | `^10.4.0`                                                                                                                             |
 | React Router | Framework-mode route modules and `@react-router/dev/routes` syntax; the plugin does not add React Router as a runtime peer dependency |
 
 Development and CI cover Node.js 22, 24, and 26 across Linux, Windows, and
-macOS, along with ESLint `10.4.0` and `10.15.0` boundary checks on LTS Node.js
+macOS, along with ESLint `10.4.0` and `10.17.0` boundary checks on LTS Node.js
 lines.
 
 ## What the rules catch
@@ -400,9 +402,15 @@ export function loader() {
   bindings, and policy checks evaluate syntactic patterns and literal names
   rather than full runtime control flow. Keep React Router typegen and
   TypeScript checks enabled alongside ESLint.
-- **Diagnostic-only (no autofixes)**: Every rule is diagnostic-only and declares
-  no autofix or editor suggestion, because safe remedies (adding a loader,
-  redirect, error boundary, header, or export) depend on application intent.
+- **Conservative autofixes and editor suggestions**: Two rules
+  (`consistent-route-module-extension` and `splittable-route-module`) provide
+  semantics-preserving `--fix` autofixes. Eight rules
+  (`no-action-form-default-method`, `no-deprecated-react-router-api`,
+  `no-invalid-route-exports`, `no-multiple-middleware-next`,
+  `no-resource-route-client-navigation`, `prefer-link-for-internal-navigation`,
+  `return-server-middleware-response`, and `valid-route-params`) provide
+  opt-in editor suggestions. The remaining 22 rules are diagnostic-only because
+  safe remedies depend on application intent.
 - **Opt-outs and escape hatches**: Use targeted ESLint disable comments
   (`// eslint-disable-next-line react-router/<rule-name>`), flat-config `files` /
   `ignores` overrides, or rule options (`allowFiles`, `allow`, `ignore`,

@@ -2,7 +2,7 @@ import type { TSESTree } from "@typescript-eslint/utils";
 
 import { createRule } from "../utils/create-rule.js";
 import { getRouteModuleExports } from "../utils/route-module.js";
-import { matchesPattern, relativeFilename } from "../utils/settings.js";
+import { matchesAnyPattern, relativeFilename } from "../utils/settings.js";
 
 type Options = [
   {
@@ -47,9 +47,8 @@ export default createRule<Options, "missingRouteErrorBoundary">({
         const options = context.options[0] ?? {};
         const filename = relativeFilename(context);
         if (
-          !filename ||
-          !options.files?.some((pattern) => matchesPattern(filename, pattern)) ||
-          options.allowFiles?.some((pattern) => matchesPattern(filename, pattern))
+          !matchesAnyPattern(filename, options.files) ||
+          matchesAnyPattern(filename, options.allowFiles)
         ) {
           return;
         }

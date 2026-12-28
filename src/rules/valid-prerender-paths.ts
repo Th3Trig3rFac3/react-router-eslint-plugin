@@ -6,7 +6,11 @@ import {
   getObjectConfigValue,
   staticStringArray,
 } from "../utils/framework-config.js";
-import { getSettings, isFrameworkConfigFile } from "../utils/settings.js";
+import {
+  getSettings,
+  isFrameworkConfigFile,
+  matchesUrlPattern,
+} from "../utils/settings.js";
 
 type Options = [
   {
@@ -14,20 +18,6 @@ type Options = [
     allow?: string[];
   }?,
 ];
-
-function matchesRoutePath(value: string, pattern: string): boolean {
-  const values = value.replace(/^\//u, "").split("/").filter(Boolean);
-  const patterns = pattern.replace(/^\//u, "").split("/").filter(Boolean);
-  let index = 0;
-  for (const segment of patterns) {
-    if (segment === "*") return true;
-    const valueSegment = values[index];
-    if (valueSegment === undefined) return false;
-    if (!segment.startsWith(":") && segment !== valueSegment) return false;
-    index += 1;
-  }
-  return index === values.length;
-}
 
 export default createRule<Options, "invalidPrerenderPath">({
   name: "valid-prerender-paths",
@@ -75,7 +65,7 @@ export default createRule<Options, "invalidPrerenderPath">({
           const reason = /(^|\/):[^/]+(?:\/|$)|\*/u.test(path)
             ? "it contains a dynamic parameter or splat"
             : routePaths.length > 0 &&
-                !routePaths.some((pattern) => matchesRoutePath(path, pattern))
+                !routePaths.some((pattern) => matchesUrlPattern(path, pattern))
               ? "it does not match any configured route pattern"
               : undefined;
           if (!reason) continue;

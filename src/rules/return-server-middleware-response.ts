@@ -1,13 +1,13 @@
-import type { TSESTree } from "@typescript-eslint/utils";
+import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 
+import { unwrap } from "../utils/ast.js";
 import { createRule } from "../utils/create-rule.js";
 import {
-  isDirectNextCall,
   getMiddlewareFunctions,
   getNextParameterName,
+  isDirectNextCall,
 } from "../utils/middleware.js";
 import { getRouteModuleExports } from "../utils/route-module.js";
-import { unwrap } from "../utils/ast.js";
 
 type Options = [];
 
@@ -37,10 +37,11 @@ function hasResponseReturn(statements: TSESTree.Statement[]): boolean {
   );
 }
 
-export default createRule<Options, "discardedNextResponse">({
+export default createRule<Options, "discardedNextResponse" | "returnNextResponse">({
   name: "return-server-middleware-response",
   meta: {
     type: "problem",
+    hasSuggestions: true,
     docs: {
       description:
         "require server middleware that calls next to return the downstream response",
@@ -50,6 +51,7 @@ export default createRule<Options, "discardedNextResponse">({
     messages: {
       discardedNextResponse:
         "This server middleware calls next() but reaches the end without returning its response. Return the value from next() (or an intentionally replaced Response) so downstream status, headers, and body are preserved.",
+      returnNextResponse: "Return the downstream response from next().",
     },
   },
   defaultOptions: [],
@@ -65,6 +67,7 @@ export default createRule<Options, "discardedNextResponse">({
           const statements = fn.body.body;
           if (hasResponseReturn(statements)) continue;
 
+          const capturedIdentifiers: string[] = [];
           const nextStatements = statements.flatMap((statement) => {
             if (statement.type === "ExpressionStatement") {
               const call = nextCallFromExpression(statement.expression, nextName);
@@ -76,6 +79,13 @@ export default createRule<Options, "discardedNextResponse">({
                   declaration.init ?? undefined,
                   nextName,
                 );
+                if (
+                  call &&
+                  statement.kind !== "var" &&
+                  declaration.id.type === "Identifier"
+                ) {
+                  capturedIdentifiers.push(declaration.id.name);
+                }
                 return call ? [call] : [];
               });
             }
@@ -89,9 +99,52 @@ export default createRule<Options, "discardedNextResponse">({
             last.type !== "ReturnStatement" ||
             isUndefinedExpression(last.argument)
           ) {
+            let suggest: TSESLint.ReportSuggestionArray<"returnNextResponse"> | undefined;
+            if (nextStatements.length === 1 && last) {
+              if (
+                last.type === "ExpressionStatement" &&
+                nextCallFromExpression(last.expression, nextName)
+              ) {
+                suggest = [
+                  {
+                    messageId: "returnNextResponse",
+                    fix: (fixer) => fixer.insertTextBefore(last, "return "),
+                  },
+                ];
+              } else if (capturedIdentifiers.length === 1) {
+                const responseName = capturedIdentifiers[0]!;
+                if (last.type === "ReturnStatement") {
+                  suggest = [
+                    {
+                      messageId: "returnNextResponse",
+                      fix: (fixer) =>
+                        last.argument
+                          ? fixer.replaceText(last.argument, responseName)
+                          : fixer.replaceText(last, `return ${responseName};`),
+                    },
+                  ];
+                } else {
+                  const singleLine = fn.body.loc.start.line === fn.body.loc.end.line;
+                  const lineText =
+                    context.sourceCode.lines[last.loc.start.line - 1] ?? "";
+                  const indent = /^(\s*)/u.exec(lineText)?.[1] ?? "";
+                  const insertText = singleLine
+                    ? ` return ${responseName};`
+                    : `\n${indent}return ${responseName};`;
+                  suggest = [
+                    {
+                      messageId: "returnNextResponse",
+                      fix: (fixer) => fixer.insertTextAfter(last, insertText),
+                    },
+                  ];
+                }
+              }
+            }
+
             context.report({
               node: last ?? fn,
               messageId: "discardedNextResponse",
+              suggest,
             });
           }
         }

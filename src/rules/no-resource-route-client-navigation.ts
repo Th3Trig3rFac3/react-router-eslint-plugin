@@ -1,9 +1,16 @@
-import type { TSESTree } from "@typescript-eslint/utils";
+import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 
+import {
+  isTruthyJsxAttribute,
+  jsxAttribute,
+  jsxStringAttribute,
+  jsxTagName,
+  propertyName,
+  staticString,
+} from "../utils/ast.js";
 import { createRule } from "../utils/create-rule.js";
-import { propertyName, staticString } from "../utils/ast.js";
 import { getRouteModuleExports } from "../utils/route-module.js";
-import { getSettings } from "../utils/settings.js";
+import { getSettings, matchesUrlPattern } from "../utils/settings.js";
 
 type Options = [
   {
@@ -11,81 +18,6 @@ type Options = [
     allow?: string[];
   }?,
 ];
-
-function jsxAttribute(
-  node: TSESTree.JSXOpeningElement,
-  name: string,
-): TSESTree.JSXAttribute | undefined {
-  return node.attributes.find(
-    (attribute): attribute is TSESTree.JSXAttribute =>
-      attribute.type === "JSXAttribute" && attribute.name.name === name,
-  );
-}
-
-function jsxStringAttribute(
-  node: TSESTree.JSXOpeningElement,
-  name: string,
-): string | undefined {
-  const attribute = jsxAttribute(node, name);
-  if (!attribute?.value) return undefined;
-  if (attribute.value.type === "Literal" && typeof attribute.value.value === "string") {
-    return attribute.value.value;
-  }
-  if (attribute.value.type === "JSXExpressionContainer") {
-    return staticString(attribute.value.expression as TSESTree.Node);
-  }
-  return undefined;
-}
-
-function jsxName(node: TSESTree.JSXTagNameExpression): string | undefined {
-  if (node.type === "JSXIdentifier") return node.name;
-  if (node.type === "JSXMemberExpression") {
-    const object = jsxName(node.object);
-    return object ? `${object}.${node.property.name}` : node.property.name;
-  }
-  return undefined;
-}
-
-function normalizedPath(value: string): string {
-  const [withoutQuery] = value.split(/[?#]/u, 1);
-  const normalized = (withoutQuery ?? value).replaceAll("\\", "/");
-  return normalized === ""
-    ? "/"
-    : normalized.startsWith("/")
-      ? normalized
-      : `/${normalized}`;
-}
-
-function pathMatchesPattern(pathValue: string, patternValue: string): boolean {
-  const pathParts = normalizedPath(pathValue).split("/").filter(Boolean);
-  const patternParts = normalizedPath(patternValue).split("/").filter(Boolean);
-  let pathIndex = 0;
-  for (let patternIndex = 0; patternIndex < patternParts.length; patternIndex += 1) {
-    const pattern = patternParts[patternIndex];
-    if (pattern === "*") return true;
-    const actual = pathParts[pathIndex];
-    if (actual === undefined) return false;
-    if (pattern?.startsWith(":")) {
-      pathIndex += 1;
-      continue;
-    }
-    if (pattern?.includes("*") && pattern.replaceAll("*", "") !== actual) return false;
-    if (pattern !== actual) return false;
-    pathIndex += 1;
-  }
-  return pathIndex === pathParts.length;
-}
-
-function isTruthyAttribute(attribute: TSESTree.JSXAttribute | undefined): boolean {
-  if (!attribute) return false;
-  if (!attribute.value) return true;
-  if (attribute.value.type === "Literal") return attribute.value.value === true;
-  if (attribute.value.type === "JSXExpressionContainer") {
-    const expression = attribute.value.expression;
-    return expression.type === "Literal" && expression.value === true;
-  }
-  return false;
-}
 
 function callTarget(node: TSESTree.CallExpression): string | undefined {
   const callee = node.callee;
@@ -101,10 +33,21 @@ function callTarget(node: TSESTree.CallExpression): string | undefined {
   return undefined;
 }
 
-export default createRule<Options, "clientNavigation">({
+function isFalseLiteralAttribute(attribute: TSESTree.JSXAttribute): boolean {
+  if (!attribute.value) return false;
+  if (attribute.value.type === "Literal") return attribute.value.value === false;
+  if (attribute.value.type === "JSXExpressionContainer") {
+    const expression = attribute.value.expression;
+    return expression.type === "Literal" && expression.value === false;
+  }
+  return false;
+}
+
+export default createRule<Options, "clientNavigation" | "addReloadDocument">({
   name: "no-resource-route-client-navigation",
   meta: {
     type: "problem",
+    hasSuggestions: true,
     docs: {
       description:
         "require document navigation when Link or navigate targets a known resource route",
@@ -123,6 +66,7 @@ export default createRule<Options, "clientNavigation">({
     messages: {
       clientNavigation:
         "This client-side navigation targets the resource route '{{target}}'. Use an HTML anchor or Link with reloadDocument so the resource is requested as a document instead of being treated as route data.",
+      addReloadDocument: "Add reloadDocument to perform a full document request.",
     },
   },
   defaultOptions: [{}],
@@ -135,8 +79,8 @@ export default createRule<Options, "clientNavigation">({
 
     function isResourceTarget(target: string): boolean {
       return (
-        resourceRoutes.some((pattern) => pathMatchesPattern(target, pattern)) &&
-        !allowed.some((pattern) => pathMatchesPattern(target, pattern))
+        resourceRoutes.some((pattern) => matchesUrlPattern(target, pattern)) &&
+        !allowed.some((pattern) => matchesUrlPattern(target, pattern))
       );
     }
 
@@ -147,15 +91,29 @@ export default createRule<Options, "clientNavigation">({
       },
       JSXOpeningElement(node: TSESTree.JSXOpeningElement) {
         if (!active) return;
-        const name = jsxName(node.name);
+        const name = jsxTagName(node.name);
         if (name !== "Link" && name !== "NavLink") return;
-        if (isTruthyAttribute(jsxAttribute(node, "reloadDocument"))) return;
+        const reloadAttr = jsxAttribute(node, "reloadDocument");
+        if (isTruthyJsxAttribute(reloadAttr)) return;
         const target = jsxStringAttribute(node, "to");
         if (!target || !isResourceTarget(target)) return;
+        const suggest: TSESLint.ReportSuggestionArray<"addReloadDocument"> | undefined =
+          !reloadAttr || isFalseLiteralAttribute(reloadAttr)
+            ? [
+                {
+                  messageId: "addReloadDocument",
+                  fix: (fixer) =>
+                    reloadAttr
+                      ? fixer.replaceText(reloadAttr, "reloadDocument")
+                      : fixer.insertTextAfter(node.name, " reloadDocument"),
+                },
+              ]
+            : undefined;
         context.report({
           node,
           messageId: "clientNavigation",
           data: { target },
+          suggest,
         });
       },
       CallExpression(node: TSESTree.CallExpression) {

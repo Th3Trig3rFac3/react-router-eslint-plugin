@@ -23,8 +23,11 @@ nested functions are skipped. With no configured paths, the rule is inactive.
 
 ## Configuration and references
 
-Presets: `strict` (`warn`), `all` (`warn`). See the
-[preset activation and shared settings reference](../README.md) for required
-options and analysis limits. No autofix or editor suggestion is provided.
+Presets: `strict` (`warn`), `all` (`warn`). Provides an editor suggestion to
+replace misspelled parameter reads that uniquely match a declared parameter
+within edit distance 2 (or exact case-insensitive match), preserving local
+binding names on shorthand destructuring (`{ teamId: teamID }`). See the
+[preset activation and shared settings reference](../../README.md) for required
+options and analysis limits.
 
 Framework reference: [React Router documentation](https://reactrouter.com/start/framework/route-module).

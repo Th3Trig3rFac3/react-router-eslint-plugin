@@ -8,8 +8,11 @@ downloads, external targets, `target`, or `reloadDocument` use cases.
 <Link to="/settings">Settings</Link>
 ```
 
-The rule has no autofix because replacing an anchor may require adding an
-import and can change accessibility or download behavior. Use `allow` for
+The rule has no automatic `--fix` because replacing an anchor can change
+accessibility or download behavior. It provides an editor suggestion to convert
+`<a>` to `<Link to="...">` when `Link` is already imported from `react-router`
+or `react-router-dom` (or can be added to an existing value import from one of
+those packages) without shadowing a local `Link` binding. Use `allow` for
 intentional full-document links.
 
 The rule checks root-relative URLs beginning with `/`, excluding `//` and
@@ -19,8 +22,9 @@ download/document-navigation attribute. Relative and computed URLs are skipped.
 
 ## Configuration and references
 
-Presets: `strict` (`warn`), `all` (`warn`). See the
-[preset activation and shared settings reference](../README.md) for required
-options and analysis limits. No autofix or editor suggestion is provided.
+Presets: `strict` (`warn`), `all` (`warn`). Provides an editor suggestion when
+`Link` can be used or imported cleanly. See the
+[preset activation and shared settings reference](../../README.md) for required
+options and analysis limits.
 
 Framework reference: [React Router documentation](https://reactrouter.com/api/components/Link).

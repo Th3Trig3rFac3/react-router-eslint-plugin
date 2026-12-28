@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 1.1.0
+
+### Added
+
+- **Agent Guide (`AGENTS.md`)**: Added a repository guide documenting project structure, commands, static-analysis boundaries, TypeScript/ESLint conventions, and documentation/CI synchronization rules.
+- **Safe Autofixes (`--fix`)**: Added semantics-preserving autofixes to `consistent-route-module-extension` (disk-verified extension stripping/appending for string literals) and `splittable-route-module` (converting unmutated, initialized top-level `let` declarations to `const`).
+- **Opt-In Editor Suggestions (`hasSuggestions`)**: Added quick-fix suggestions to `no-resource-route-client-navigation` (`reloadDocument`), `return-server-middleware-response` (`return await next()` / captured response), `no-action-form-default-method` (`method="post"`), `prefer-link-for-internal-navigation` (`<a>` → `<Link>`), `no-multiple-middleware-next` (remove standalone duplicate `next()`), `no-deprecated-react-router-api` (namespace replacement, aliased import, safe reference rename), `no-invalid-route-exports` (typo rename), and `valid-route-params` (typo rename).
+
+### Changed
+
+- **Zero Runtime Dependencies & Slimmer Package**: Removed `@typescript-eslint/utils` and `@typescript-eslint/parser` from runtime `dependencies` (`@typescript-eslint/utils` moved to `devDependencies` with a lightweight local `createRule` helper; `@typescript-eslint/parser` moved to an optional `peerDependency` with `context.languageOptions.parser` fallback for cross-file route indexing). Disabled published sourcemaps (`sourcemap: false`, `declarationMap: false`), typed public plugin/config exports against ESLint 10 types, and deduplicated shared AST, JSX, URL-pattern, and file-scope helpers across utilities and rules (removing unused `RuleFileNode`, `isHydrationEnabled`, and `resolveMiddlewareFunction` exports).
+- **Toolchain & Engines**: Updated `engines.node` to `^22.24.0 || ^24.24.0 || ^26.15.0`, updated `devEngines.packageManager.version` to `^12.31.0`, updated the CI `eslint-boundary` matrix to `[10.4.0, 10.17.0]` (`eslint` `^10.17.0`), and updated dependencies (`@typescript-eslint/*` `^8.77.0`, `@types/node` `^26.6.12`, `vitest` and `@vitest/coverage-v8` `^5.1.2`, `prettier` `^3.10.3`, `tsdown` `^0.23.13`, `tsx` `^4.23.16`, `@arethetypeswrong/cli` `^0.18.6`).
+- **Documentation & Verification Sync**: Synchronized Node.js, pnpm, and ESLint boundary versions across `README.md`, `CONTRIBUTING.md`, `docs/compatibility.md`, `scripts/rule-index.ts`, and `tests/integration/rule-index.test.ts`, and updated rule documentation for autofix and suggestion support.
+
+### Removed
+
+- **Redundant Docs**: Removed superseded development docs (`docs/README.md`, `docs/PLAN.md`, `docs/RULE_IDEAS.md`, `docs/test-coverage.md`) that duplicated `README.md`, `docs/rules/*.md`, `docs/compatibility.md`, and live coverage output, updating `docs/rules/*.md` links to point directly to root `README.md`.
+
+### Fixed
+
+- **TypeScript ESLint 8.77 AST Property Types**: Narrowed `ObjectExpression` property helpers in `src/utils/ast.ts`, `src/utils/framework-config.ts`, and `src/utils/route-config.ts` to `TSESTree.ObjectExpressionProperty` for compatibility with `@typescript-eslint/utils` `^8.77.0`.
+
 ## 1.0.0
 
 ### Added

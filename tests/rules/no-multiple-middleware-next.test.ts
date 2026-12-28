@@ -25,13 +25,44 @@ ruleTester.run("no-multiple-middleware-next", rule, {
     {
       filename: "app/routes/auth.ts",
       code: `export const middleware = async ({}, next) => { await next(); await next(); };`,
-      errors: [{ messageId: "multipleNext", data: { middlewareName: "middleware" } }],
+      errors: [
+        {
+          messageId: "multipleNext",
+          data: { middlewareName: "middleware" },
+          suggestions: [
+            {
+              messageId: "removeDuplicateNext",
+              output: `export const middleware = async ({}, next) => { await next(); };`,
+            },
+          ],
+        },
+      ],
     },
     {
       filename: "app/routes/client.ts",
       code: `export const clientMiddleware = async ({}, next) => { await next(); await next(); };`,
       errors: [
-        { messageId: "multipleNext", data: { middlewareName: "clientMiddleware" } },
+        {
+          messageId: "multipleNext",
+          data: { middlewareName: "clientMiddleware" },
+          suggestions: [
+            {
+              messageId: "removeDuplicateNext",
+              output: `export const clientMiddleware = async ({}, next) => { await next(); };`,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      filename: "app/routes/auth.ts",
+      code: `export const middleware = async ({}, next) => { await next(); return next(); };`,
+      errors: [
+        {
+          messageId: "multipleNext",
+          data: { middlewareName: "middleware" },
+          suggestions: [],
+        },
       ],
     },
   ],
@@ -48,7 +79,7 @@ describe("no-multiple-middleware-next schema", () => {
         {
           files: ["**/*.ts"],
           languageOptions: { parser },
-          plugins: { "react-router": plugin as never },
+          plugins: { "react-router": plugin },
           rules: {
             "react-router/no-multiple-middleware-next": [
               "error",

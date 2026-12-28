@@ -21,7 +21,62 @@ ruleTester.run("return-server-middleware-response", rule, {
     {
       filename: "app/routes/auth.ts",
       code: `export const middleware = async ({}, next) => { await next(); };`,
-      errors: [{ messageId: "discardedNextResponse" }],
+      errors: [
+        {
+          messageId: "discardedNextResponse",
+          suggestions: [
+            {
+              messageId: "returnNextResponse",
+              output: `export const middleware = async ({}, next) => { return await next(); };`,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      filename: "app/routes/auth.ts",
+      code: `export const middleware = async ({}, next) => { const response = await next(); log(); };`,
+      errors: [
+        {
+          messageId: "discardedNextResponse",
+          suggestions: [
+            {
+              messageId: "returnNextResponse",
+              output: `export const middleware = async ({}, next) => { const response = await next(); log(); return response; };`,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      filename: "app/routes/auth.ts",
+      code: `export const middleware = async ({}, next) => {\n  const response = await next();\n  log();\n};`,
+      errors: [
+        {
+          messageId: "discardedNextResponse",
+          suggestions: [
+            {
+              messageId: "returnNextResponse",
+              output: `export const middleware = async ({}, next) => {\n  const response = await next();\n  log();\n  return response;\n};`,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      filename: "app/routes/auth.ts",
+      code: `export const middleware = async ({}, next) => { const response = await next(); return; };`,
+      errors: [
+        {
+          messageId: "discardedNextResponse",
+          suggestions: [
+            {
+              messageId: "returnNextResponse",
+              output: `export const middleware = async ({}, next) => { const response = await next(); return response; };`,
+            },
+          ],
+        },
+      ],
     },
   ],
 });
@@ -37,7 +92,7 @@ describe("return-server-middleware-response schema", () => {
         {
           files: ["**/*.ts"],
           languageOptions: { parser },
-          plugins: { "react-router": plugin as never },
+          plugins: { "react-router": plugin },
           rules: {
             "react-router/return-server-middleware-response": [
               "error",

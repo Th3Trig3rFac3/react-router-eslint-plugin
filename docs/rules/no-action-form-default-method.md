@@ -24,8 +24,9 @@ check; an array exempts exact action attribute values.
 
 ## Configuration and references
 
-Presets: `strict` (`warn`), `all` (`warn`). See the
-[preset activation and shared settings reference](../README.md) for required
-options and analysis limits. No autofix or editor suggestion is provided.
+Presets: `strict` (`warn`), `all` (`warn`). Provides an editor suggestion to
+insert `method="post"`. See the
+[preset activation and shared settings reference](../../README.md) for required
+options and analysis limits.
 
 Framework reference: [React Router documentation](https://reactrouter.com/api/components/Form).

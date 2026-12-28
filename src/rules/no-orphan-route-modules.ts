@@ -10,7 +10,7 @@ import {
   getCwd,
   getSettings,
   isRouteConfigFile,
-  matchesPattern,
+  matchesAnyPattern,
 } from "../utils/settings.js";
 
 type Options = [
@@ -90,18 +90,13 @@ export default createRule<Options, "orphanRouteModule">({
         const options = context.options[0] ?? {};
         for (const absolute of filesUnder(projectRoot)) {
           const relative = path.relative(projectRoot, absolute).replaceAll("\\", "/");
-          if (
-            !settings.routeModuleFiles.some((pattern) =>
-              matchesPattern(relative, pattern),
-            )
-          ) {
+          if (!matchesAnyPattern(relative, settings.routeModuleFiles)) {
             continue;
           }
-          if (settings.rootRoute.some((pattern) => matchesPattern(relative, pattern)))
-            continue;
+          if (matchesAnyPattern(relative, settings.rootRoute)) continue;
           if (
-            options.allowFiles?.some((pattern) => matchesPattern(relative, pattern)) ||
-            options.ignore?.some((pattern) => matchesPattern(relative, pattern))
+            matchesAnyPattern(relative, options.allowFiles) ||
+            matchesAnyPattern(relative, options.ignore)
           ) {
             continue;
           }

@@ -11,10 +11,58 @@ type Options = [
   }?,
 ];
 
+function collectPatternIdentifiers(node: TSESTree.Node, names: Set<string>): void {
+  if (node.type === "Identifier") {
+    names.add(node.name);
+    return;
+  }
+  if (node.type === "AssignmentPattern") {
+    collectPatternIdentifiers(node.left, names);
+    return;
+  }
+  if (node.type === "RestElement") {
+    collectPatternIdentifiers(node.argument, names);
+    return;
+  }
+  if (node.type === "ArrayPattern") {
+    for (const element of node.elements) {
+      if (element) collectPatternIdentifiers(element, names);
+    }
+    return;
+  }
+  if (node.type === "ObjectPattern") {
+    for (const property of node.properties) {
+      if (property.type === "RestElement") {
+        collectPatternIdentifiers(property.argument, names);
+      } else {
+        collectPatternIdentifiers(property.value, names);
+      }
+    }
+  }
+}
+
+function collectMutatedIdentifiers(program: TSESTree.Program): Set<string> {
+  const mutated = new Set<string>();
+  walkNode(program, (node) => {
+    if (node.type === "AssignmentExpression") {
+      collectPatternIdentifiers(node.left, mutated);
+    } else if (node.type === "UpdateExpression") {
+      collectPatternIdentifiers(node.argument, mutated);
+    } else if (
+      (node.type === "ForInStatement" || node.type === "ForOfStatement") &&
+      node.left.type !== "VariableDeclaration"
+    ) {
+      collectPatternIdentifiers(node.left, mutated);
+    }
+  });
+  return mutated;
+}
+
 export default createRule<Options, "unsplittableState">({
   name: "splittable-route-module",
   meta: {
     type: "suggestion",
+    fixable: "code",
     docs: {
       description:
         "disallow top-level mutable module state that can prevent client route exports from splitting cleanly",
@@ -69,6 +117,8 @@ export default createRule<Options, "unsplittableState">({
             if (node.type === "Identifier") clientUses.add(node.name);
           });
         }
+        let mutated: Set<string> | undefined;
+        const fixedDeclarations = new Set<TSESTree.VariableDeclaration>();
         for (const statement of program.body) {
           if (statement.type !== "VariableDeclaration" || statement.kind === "const")
             continue;
@@ -79,10 +129,34 @@ export default createRule<Options, "unsplittableState">({
               !clientUses.has(declaration.id.name)
             )
               continue;
+
+            let canConvertToConst = false;
+            if (
+              statement.kind === "let" &&
+              !fixedDeclarations.has(statement) &&
+              statement.declarations.every((item) => item.init !== null)
+            ) {
+              mutated ??= collectMutatedIdentifiers(program);
+              const declaredNames = new Set<string>();
+              for (const item of statement.declarations) {
+                collectPatternIdentifiers(item.id, declaredNames);
+              }
+              canConvertToConst = [...declaredNames].every((name) => !mutated!.has(name));
+            }
+
+            const letToken = canConvertToConst
+              ? context.sourceCode.getFirstToken(
+                  statement,
+                  (token) => token.type === "Keyword" && token.value === "let",
+                )
+              : null;
+            if (letToken) fixedDeclarations.add(statement);
+
             context.report({
               node: declaration.id,
               messageId: "unsplittableState",
               data: { name: declaration.id.name },
+              fix: letToken ? (fixer) => fixer.replaceText(letToken, "const") : undefined,
             });
           }
         }

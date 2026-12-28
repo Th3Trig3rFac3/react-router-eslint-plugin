@@ -7,7 +7,7 @@ import { getRouteModuleExports } from "../utils/route-module.js";
 import {
   getSettings,
   isRootRouteFile,
-  matchesPattern,
+  matchesAnyPattern,
   relativeFilename,
 } from "../utils/settings.js";
 
@@ -50,17 +50,9 @@ export default createRule<Options, "sensitiveErrorOutput">({
         const filename = relativeFilename(context);
         const settings = getSettings(context);
         const inScope = options.files
-          ? Boolean(
-              filename &&
-              options.files.some((pattern) => matchesPattern(filename, pattern)),
-            )
+          ? matchesAnyPattern(filename, options.files)
           : isRootRouteFile(context, settings);
-        if (
-          !inScope ||
-          options.allowFiles?.some(
-            (pattern) => filename && matchesPattern(filename, pattern),
-          )
-        ) {
+        if (!inScope || matchesAnyPattern(filename, options.allowFiles)) {
           return;
         }
         const routeExports = getRouteModuleExports(context, program);

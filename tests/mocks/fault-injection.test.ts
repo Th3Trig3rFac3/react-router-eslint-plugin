@@ -260,5 +260,31 @@ describe("Fault Injection & Resilient System Mocks", () => {
       expect(analysis.entries).toHaveLength(0);
       expect(analysis.issues).toHaveLength(0);
     });
+
+    it("falls back to context.languageOptions.parser when @typescript-eslint/parser is missing", () => {
+      setParserForTesting(undefined);
+
+      const cwd = path.resolve("tests/fixtures/graph-app");
+      const context = {
+        ...createMockContext({
+          cwd,
+          filename: path.join(cwd, "app/routes.ts"),
+        }),
+        languageOptions: { parser },
+      } as unknown as TSESLint.RuleContext<string, readonly unknown[]>;
+
+      const program = parser.parse(
+        `import extra from "./parts/extra";
+         export default [...extra];`,
+        {
+          ecmaVersion: "latest",
+          sourceType: "module",
+        },
+      ) as TSESTree.Program;
+
+      const analysis = analyzeProjectRouteConfig(context, program);
+      expect(analysis.importedFiles.length).toBeGreaterThan(0);
+      expect(analysis.entries.length).toBeGreaterThan(0);
+    });
   });
 });

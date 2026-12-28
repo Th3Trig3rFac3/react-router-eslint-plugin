@@ -17,8 +17,12 @@ clean lint run does not prove that the module can be split.
 
 ## Configuration and references
 
-Presets: `strict` (`warn`), `all` (`warn`). See the
-[preset activation and shared settings reference](../README.md) for required
-options and analysis limits. No autofix or editor suggestion is provided.
+Presets: `strict` (`warn`), `all` (`warn`). Fixable (`--fix`): converts
+top-level `let` declarations to `const` when every declarator is initialized and
+none of its bindings are reassigned, updated, or used as `for..in`/`for..of`
+targets anywhere in the module. Truly mutable `let` and hoisted `var` bindings
+remain manual diagnostics. See the
+[preset activation and shared settings reference](../../README.md) for required
+options and analysis limits.
 
 Framework reference: [React Router documentation](https://reactrouter.com/explanation/code-splitting).

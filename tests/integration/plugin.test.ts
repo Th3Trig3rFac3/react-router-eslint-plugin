@@ -62,7 +62,7 @@ function projectEslint(cwd: string, rules: Record<string, unknown>): ESLint {
       {
         files: ["**/*.ts", "**/*.tsx"],
         ...parserConfig,
-        plugins: { "react-router": plugin as never },
+        plugins: { "react-router": plugin },
         settings: {
           reactRouter: {
             appDirectory: "app",
@@ -124,7 +124,7 @@ describe("plugin package", () => {
             parser,
             parserOptions: { ecmaFeatures: { jsx: true } },
           },
-          plugins: { "react-router": plugin as never },
+          plugins: { "react-router": plugin },
           rules: { "react-router/no-action-only-routes": "error" },
         },
       ],
@@ -143,7 +143,7 @@ describe("plugin package", () => {
     const eslint = new ESLint({
       overrideConfigFile: true,
       overrideConfig: [
-        plugin.configs.recommended as never,
+        plugin.configs.recommended,
         {
           files: ["**/*.tsx"],
           languageOptions: {
@@ -176,7 +176,7 @@ describe("plugin package", () => {
       cwd: fixture,
       overrideConfigFile: true,
       overrideConfig: [
-        plugin.configs.recommended as never,
+        plugin.configs.recommended,
         {
           files: ["**/*.ts"],
           languageOptions: {
@@ -201,7 +201,7 @@ describe("plugin package", () => {
     const strictEslint = new ESLint({
       overrideConfigFile: true,
       overrideConfig: [
-        plugin.configs.strict as never,
+        plugin.configs.strict,
         {
           files: ["**/*.tsx"],
           languageOptions: {
@@ -231,7 +231,7 @@ describe("plugin package", () => {
     const rscEslint = new ESLint({
       overrideConfigFile: true,
       overrideConfig: [
-        plugin.configs.rsc as never,
+        plugin.configs.rsc,
         {
           files: ["**/*.tsx"],
           languageOptions: {
@@ -301,4 +301,28 @@ describe("plugin package", () => {
       await rm(project, { recursive: true, force: true });
     }
   }, 15000);
+
+  it("applies safe autofixes through ESLint when fix is enabled", async () => {
+    const eslint = new ESLint({
+      fix: true,
+      overrideConfigFile: true,
+      overrideConfig: [
+        plugin.configs.strict,
+        {
+          files: ["**/*.tsx"],
+          languageOptions: {
+            parser,
+            parserOptions: { ecmaFeatures: { jsx: true } },
+          },
+        },
+      ],
+    });
+    const [result] = await eslint.lintText(
+      `let label = "ok"; export function ErrorBoundary() { return null; } export const clientLoader = () => label;`,
+      { filePath: "app/routes/fixable.tsx" },
+    );
+    expect(result?.output).toBe(
+      `const label = "ok"; export function ErrorBoundary() { return null; } export const clientLoader = () => label;`,
+    );
+  });
 });

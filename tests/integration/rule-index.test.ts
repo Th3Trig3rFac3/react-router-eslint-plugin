@@ -34,7 +34,7 @@ async function fixture(): Promise<string> {
     return `| \`${name}\` | Example rule | ${label} |`;
   });
   const packageJson = {
-    engines: { node: "^22.23.5 || ^24.22.3 || ^26.13.1" },
+    engines: { node: "^22.24.0 || ^24.24.0 || ^26.15.0" },
     peerDependencies: { eslint: "^10.4.0" },
   };
   const write = (filename: string, contents: string) =>
@@ -46,23 +46,23 @@ async function fixture(): Promise<string> {
   await write(
     "README.md",
     [
-      "| Node.js | `^22.23.5 \\|\\| ^24.22.3 \\|\\| ^26.13.1` |",
+      "| Node.js | `^22.24.0 \\|\\| ^24.24.0 \\|\\| ^26.15.0` |",
       "| ESLint | `^10.4.0` |",
       ...rows,
     ].join("\n"),
   );
   await write(
     "CONTRIBUTING.md",
-    "Node.js `^22.23.5 || ^24.22.3 || ^26.13.1` and ESLint `^10.4.0`.",
+    "Node.js `^22.24.0 || ^24.24.0 || ^26.15.0` and ESLint `^10.4.0`.",
   );
   await write(
     "docs/compatibility.md",
-    "`engines.node: ^22.23.5 \\|\\| ^24.22.3 \\|\\| ^26.13.1` and `peerDependencies.eslint: ^10.4.0`.",
+    "`engines.node: ^22.24.0 \\|\\| ^24.24.0 \\|\\| ^26.15.0` and `peerDependencies.eslint: ^10.4.0`.",
   );
   await write("package.json", JSON.stringify(packageJson));
   await write(
     ".github/workflows/ci.yml",
-    "  eslint-boundary:\n    matrix:\n      node: [22.x, 24.x]\n      eslint: [10.4.0, 10.15.0]\n",
+    "  eslint-boundary:\n    matrix:\n      node: [22.x, 24.x]\n      eslint: [10.4.0, 10.17.0]\n",
   );
   return root;
 }
@@ -130,7 +130,7 @@ describe("rule documentation index", () => {
       await writeFile(readmePath, readme.replace("^10.4.0", "^10.0.0"), "utf8");
       expect(() => verifyRuleIndex(root)).toThrow("README ESLint support row");
 
-      await writeFile(readmePath, readme.replace("^22.23.5", "^22.0.0"), "utf8");
+      await writeFile(readmePath, readme.replace("^22.24.0", "^22.0.0"), "utf8");
       expect(() => verifyRuleIndex(root)).toThrow("README Node.js support row");
     },
     timeout,
@@ -143,11 +143,11 @@ describe("rule documentation index", () => {
       const ci = await readFile(ciPath, "utf8");
       await writeFile(
         ciPath,
-        ci.replace("eslint: [10.4.0, 10.15.0]", "eslint: [10.4.0, 10.14.0]"),
+        ci.replace("eslint: [10.4.0, 10.17.0]", "eslint: [10.4.0, 10.15.0]"),
         "utf8",
       );
       expect(() => verifyRuleIndex(root)).toThrow(
-        "CI ESLint boundary job must test ESLint 10.4.0 and 10.15.0",
+        "CI ESLint boundary job must test ESLint 10.4.0 and 10.17.0",
       );
     },
     timeout,

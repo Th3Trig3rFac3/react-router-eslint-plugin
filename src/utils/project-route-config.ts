@@ -17,7 +17,13 @@ import { getCwd, getSettings } from "./settings.js";
 
 interface ParserModule {
   // eslint-disable-next-line no-unused-vars
-  parse(source: string, options: Record<string, unknown>): TSESTree.Program;
+  parse?(source: string, options: Record<string, unknown>): TSESTree.Program;
+  parseForESLint?(
+    // eslint-disable-next-line no-unused-vars
+    source: string,
+    // eslint-disable-next-line no-unused-vars
+    options: Record<string, unknown>,
+  ): { ast: TSESTree.Program };
 }
 
 interface ParsedFile {
@@ -25,6 +31,7 @@ interface ParsedFile {
   source: string;
   program: TSESTree.Program;
   analysis: RouteConfigAnalysis;
+  parser: ParserModule;
   exports?: ModuleExports;
 }
 
@@ -131,8 +138,47 @@ function relativeImports(program: TSESTree.Program): string[] {
   return imports;
 }
 
-function parseFile(filename: string): ParsedFile | undefined {
-  if (!parser) return undefined;
+function resolveContextParser(
+  context: TSESLint.RuleContext<string, readonly unknown[]>,
+): ParserModule | undefined {
+  const candidate = (context.languageOptions as { parser?: ParserModule } | undefined)
+    ?.parser;
+  if (
+    candidate &&
+    (typeof candidate.parseForESLint === "function" ||
+      typeof candidate.parse === "function")
+  ) {
+    return candidate;
+  }
+  return parser;
+}
+
+function parseSource(
+  activeParser: ParserModule,
+  source: string,
+  filename: string,
+): TSESTree.Program | undefined {
+  const options = {
+    ecmaVersion: "latest",
+    sourceType: "module",
+    filePath: filename,
+    ecmaFeatures: { jsx: true },
+    range: true,
+    loc: true,
+  };
+  if (typeof activeParser.parseForESLint === "function") {
+    return activeParser.parseForESLint(source, options).ast;
+  }
+  if (typeof activeParser.parse === "function") {
+    return activeParser.parse(source, options);
+  }
+  return undefined;
+}
+
+function parseFile(
+  filename: string,
+  activeParser: ParserModule | undefined = parser,
+): ParsedFile | undefined {
   let stat: fs.Stats;
   try {
     stat = fs.statSync(filename);
@@ -140,24 +186,25 @@ function parseFile(filename: string): ParsedFile | undefined {
     return undefined;
   }
   const cached = parsedCache.get(filename);
-  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+  if (
+    cached &&
+    cached.mtimeMs === stat.mtimeMs &&
+    cached.size === stat.size &&
+    (!activeParser || cached.parsed.parser === activeParser)
+  ) {
     return cached.parsed;
   }
+  if (!activeParser) return undefined;
   try {
     const source = fs.readFileSync(filename, "utf8");
-    const program = parser.parse(source, {
-      ecmaVersion: "latest",
-      sourceType: "module",
-      filePath: filename,
-      ecmaFeatures: { jsx: true },
-      range: true,
-      loc: true,
-    });
+    const program = parseSource(activeParser, source, filename);
+    if (!program) return undefined;
     const parsed: ParsedFile = {
       filename,
       source,
       program,
       analysis: analyzeRouteConfig(program),
+      parser: activeParser,
     };
     parsedCache.set(filename, { mtimeMs: stat.mtimeMs, size: stat.size, parsed });
     return parsed;
@@ -230,7 +277,8 @@ export function analyzeProjectRouteConfig(
     sourceFile: currentFile ?? "<current>",
     reportNode: issue.node,
   }));
-  if (!currentFile || !parser) {
+  const activeParser = resolveContextParser(context);
+  if (!currentFile || !activeParser) {
     const result: ProjectRouteConfigAnalysis = {
       current,
       entries,
@@ -288,7 +336,7 @@ export function analyzeProjectRouteConfig(
       }
       visited.add(normalized);
       importedFiles.push(normalized);
-      const parsed = parseFile(normalized);
+      const parsed = parseFile(normalized, activeParser);
       if (!parsed) {
         hasUnknownImports = true;
         continue;

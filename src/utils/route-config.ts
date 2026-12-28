@@ -1,5 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 
+import { getProperty, propertyName, staticBoolean, staticString, unwrap } from "./ast.js";
+
 export type RouteConfigHelper = "route" | "index" | "layout" | "prefix";
 
 export type RouteConfigIssueCode =
@@ -75,45 +77,6 @@ interface ParsedEntry {
 interface BindingEnvironment {
   expressions: Map<string, TSESTree.Expression>;
   helpers: HelperEnvironment;
-}
-
-function unwrap(node: TSESTree.Node): TSESTree.Node {
-  if (
-    node.type === "TSAsExpression" ||
-    node.type === "TSTypeAssertion" ||
-    node.type === "TSSatisfiesExpression" ||
-    node.type === "TSNonNullExpression" ||
-    node.type === "ChainExpression"
-  ) {
-    return unwrap(node.expression);
-  }
-  return node;
-}
-
-function propertyName(node: TSESTree.Node): string | undefined {
-  if (node.type === "Identifier") return node.name;
-  if (node.type === "Literal" && typeof node.value === "string") return node.value;
-  return undefined;
-}
-
-function staticString(node: TSESTree.Node | undefined): string | undefined {
-  if (!node) return undefined;
-  const expression = unwrap(node);
-  if (expression.type === "Literal" && typeof expression.value === "string") {
-    return expression.value;
-  }
-  if (expression.type === "TemplateLiteral" && expression.expressions.length === 0) {
-    return expression.quasis[0]?.value.cooked ?? "";
-  }
-  return undefined;
-}
-
-function staticBoolean(node: TSESTree.Node | undefined): boolean | undefined {
-  if (!node) return undefined;
-  const expression = unwrap(node);
-  return expression.type === "Literal" && typeof expression.value === "boolean"
-    ? expression.value
-    : undefined;
 }
 
 function collectBindings(program: TSESTree.Program): BindingEnvironment {
@@ -269,16 +232,6 @@ function helperKind(
   return isRelative && staticString(object.arguments[0] as TSESTree.Node | undefined)
     ? member
     : undefined;
-}
-
-function getProperty(
-  object: TSESTree.ObjectExpression,
-  name: string,
-): TSESTree.Property | undefined {
-  return object.properties.find(
-    (property): property is TSESTree.Property =>
-      property.type === "Property" && propertyName(property.key) === name,
-  );
 }
 
 function addIssue(

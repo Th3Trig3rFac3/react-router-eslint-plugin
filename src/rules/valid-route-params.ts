@@ -1,11 +1,13 @@
-import type { TSESTree } from "@typescript-eslint/utils";
+import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 
-import { createRule } from "../utils/create-rule.js";
 import {
+  closestMatch,
   findLocalDeclaration,
   functionFromDeclaration,
   propertyName,
+  walkFunctionBody,
 } from "../utils/ast.js";
+import { createRule } from "../utils/create-rule.js";
 import { getExport } from "../utils/exports.js";
 import { routeParameterNames } from "../utils/route-config.js";
 import { getRouteModuleExports } from "../utils/route-module.js";
@@ -18,52 +20,28 @@ type Options = [
   }?,
 ];
 
-function walkFunction(
-  node: TSESTree.Node,
-  // eslint-disable-next-line no-unused-vars
-  visitor: (node: TSESTree.Node) => void,
-): void {
-  visitor(node);
-  if (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
-  ) {
-    return;
-  }
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "parent" || key === "loc" || key === "range" || key === "tokens") {
-      continue;
-    }
-    if (!value || value === node) continue;
-    if (Array.isArray(value)) {
-      for (const child of value) {
-        if (child && typeof child === "object" && "type" in child) {
-          walkFunction(child as TSESTree.Node, visitor);
-        }
-      }
-    } else if (typeof value === "object" && "type" in value) {
-      walkFunction(value as TSESTree.Node, visitor);
-    }
-  }
-}
-
 function patternProperty(
-  property: TSESTree.Property,
+  property: TSESTree.ObjectPatternProperty,
 ): { name: string; value: TSESTree.Node } | undefined {
   const name = propertyName(property.key);
   if (!name) return undefined;
   return { name, value: property.value as TSESTree.Node };
 }
 
+interface DestructuredParam {
+  node: TSESTree.Node;
+  name: string;
+  property: TSESTree.ObjectPatternProperty;
+}
+
 function collectParamsBindings(parameter: TSESTree.Parameter): {
   paramsNames: Set<string>;
   argsNames: Set<string>;
-  destructured: Array<{ node: TSESTree.Node; name: string }>;
+  destructured: DestructuredParam[];
 } {
   const paramsNames = new Set<string>();
   const argsNames = new Set<string>();
-  const destructured: Array<{ node: TSESTree.Node; name: string }> = [];
+  const destructured: DestructuredParam[] = [];
   if (parameter.type === "Identifier") {
     argsNames.add(parameter.name);
     return { paramsNames, argsNames, destructured };
@@ -81,7 +59,9 @@ function collectParamsBindings(parameter: TSESTree.Parameter): {
       for (const nested of entry.value.properties) {
         if (nested.type !== "Property") continue;
         const nestedName = propertyName(nested.key);
-        if (nestedName) destructured.push({ node: nested.key, name: nestedName });
+        if (nestedName) {
+          destructured.push({ node: nested.key, name: nestedName, property: nested });
+        }
       }
     }
   }
@@ -92,10 +72,11 @@ function declaredParameterNames(paths: string[]): Set<string> {
   return new Set(paths.flatMap((path) => routeParameterNames(path)));
 }
 
-export default createRule<Options, "invalidRouteParam">({
+export default createRule<Options, "invalidRouteParam" | "replaceParam">({
   name: "valid-route-params",
   meta: {
     type: "problem",
+    hasSuggestions: true,
     docs: {
       description:
         "require direct route-parameter reads in loaders and actions to match a configured route path",
@@ -124,6 +105,7 @@ export default createRule<Options, "invalidRouteParam">({
     messages: {
       invalidRouteParam:
         "Parameter '{{name}}' is read from this route module, but the configured route path declares {{declared}}. Check the path spelling or use the parameter from the matching parent route.",
+      replaceParam: "Replace parameter '{{name}}' with '{{candidate}}'.",
     },
   },
   defaultOptions: [{}],
@@ -140,6 +122,7 @@ export default createRule<Options, "invalidRouteParam">({
           ...routePaths,
           ...(options.parentPaths ?? []),
         ]);
+        const candidates = [...declared].filter((name) => name !== "*");
         const declaredText =
           [...declared].map((name) => `'${name}'`).join(", ") || "none";
 
@@ -152,20 +135,65 @@ export default createRule<Options, "invalidRouteParam">({
           if (!fn || fn.params.length === 0) continue;
           const bindings = collectParamsBindings(fn.params[0]!);
           const reported = new Set<string>();
-          const reportName = (name: string, node: TSESTree.Node): void => {
+          const reportName = (
+            name: string,
+            node: TSESTree.Node,
+            property?: TSESTree.ObjectPatternProperty,
+          ): void => {
             if (declared.has(name) || name === "*") return;
             const key = `${name}:${node.range?.[0] ?? node.loc.start.line}`;
             if (reported.has(key)) return;
             reported.add(key);
+
+            const candidate = closestMatch(name, candidates);
+            let suggest: TSESLint.ReportSuggestionArray<"replaceParam"> | undefined;
+            if (candidate) {
+              if (property) {
+                if (property.shorthand && property.value.type === "Identifier") {
+                  suggest = [
+                    {
+                      messageId: "replaceParam",
+                      data: { name, candidate },
+                      fix: (fixer) =>
+                        fixer.replaceText(property, `${candidate}: ${name}`),
+                    },
+                  ];
+                } else if (!property.computed) {
+                  const replacement =
+                    property.key.type === "Literal"
+                      ? `${property.key.raw[0] ?? '"'}${candidate}${property.key.raw[0] ?? '"'}`
+                      : candidate;
+                  suggest = [
+                    {
+                      messageId: "replaceParam",
+                      data: { name, candidate },
+                      fix: (fixer) => fixer.replaceText(property.key, replacement),
+                    },
+                  ];
+                }
+              } else {
+                suggest = [
+                  {
+                    messageId: "replaceParam",
+                    data: { name, candidate },
+                    fix: (fixer) => fixer.replaceText(node, candidate),
+                  },
+                ];
+              }
+            }
+
             context.report({
               node,
               messageId: "invalidRouteParam",
               data: { name, declared: declaredText },
+              suggest,
             });
           };
 
-          for (const item of bindings.destructured) reportName(item.name, item.node);
-          walkFunction(fn.body, (node) => {
+          for (const item of bindings.destructured) {
+            reportName(item.name, item.node, item.property);
+          }
+          walkFunctionBody(fn.body, (node) => {
             if (node.type !== "MemberExpression" || node.computed) return;
             const name = propertyName(node.property);
             if (!name) return;

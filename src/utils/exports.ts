@@ -1,13 +1,7 @@
 import type { TSESTree } from "@typescript-eslint/utils";
 
 import type { ExportInfo, ModuleExports } from "../types.js";
-
-function identifierName(node: TSESTree.Node | null | undefined): string | undefined {
-  if (!node) return undefined;
-  if (node.type === "Identifier") return node.name;
-  if (node.type === "Literal" && typeof node.value === "string") return node.value;
-  return undefined;
-}
+import { propertyName } from "./ast.js";
 
 function declarationNames(
   declaration: TSESTree.Node | null | undefined,
@@ -18,13 +12,13 @@ function declarationNames(
     declaration.type === "FunctionDeclaration" ||
     declaration.type === "ClassDeclaration"
   ) {
-    const name = identifierName(declaration.id);
+    const name = propertyName(declaration.id);
     return name ? [{ name, node: declaration }] : [];
   }
 
   if (declaration.type === "VariableDeclaration") {
     return declaration.declarations.flatMap((item) => {
-      const name = identifierName(item.id);
+      const name = propertyName(item.id);
       return name ? [{ name, node: item }] : [];
     });
   }
@@ -71,8 +65,8 @@ export function collectExports(program: TSESTree.Program): ModuleExports {
     for (const specifier of statement.specifiers) {
       if (specifier.type !== "ExportSpecifier") continue;
       if (specifier.exportKind === "type") continue;
-      const exported = identifierName(specifier.exported);
-      const local = identifierName(specifier.local);
+      const exported = propertyName(specifier.exported);
+      const local = propertyName(specifier.local);
       if (!exported) continue;
       named.set(exported, {
         name: exported,

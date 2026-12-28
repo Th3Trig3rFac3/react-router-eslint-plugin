@@ -17,8 +17,10 @@ skipped. `allow` covers resource endpoints intentionally consumed as data.
 
 ## Configuration and references
 
-Presets: `strict` (`warn`), `all` (`warn`). See the
-[preset activation and shared settings reference](../README.md) for required
-options and analysis limits. No autofix or editor suggestion is provided.
+Presets: `strict` (`warn`), `all` (`warn`). Provides an editor suggestion on
+`<Link>` and `<NavLink>` to add `reloadDocument` (or replace
+`reloadDocument={false}`). See the
+[preset activation and shared settings reference](../../README.md) for required
+options and analysis limits.
 
 Framework reference: [React Router documentation](https://reactrouter.com/how-to/resource-routes).

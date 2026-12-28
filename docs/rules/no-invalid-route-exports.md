@@ -19,8 +19,11 @@ known without executing or deeply analyzing another module.
 
 ## Configuration and references
 
-Presets: `strict` (`error`), `all` (`warn`). See the
-[preset activation and shared settings reference](../README.md) for required
-options and analysis limits. No autofix or editor suggestion is provided.
+Presets: `strict` (`error`), `all` (`warn`). Provides an editor suggestion to
+rename misspelled exports that uniquely match an unexported official export
+within edit distance 2 (or exact case-insensitive match), when doing so will not
+break internal references. See the
+[preset activation and shared settings reference](../../README.md) for required
+options and analysis limits.
 
 Framework reference: [React Router documentation](https://reactrouter.com/start/framework/route-module).

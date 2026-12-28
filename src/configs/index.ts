@@ -1,10 +1,27 @@
+import type { ESLint, Linter } from "eslint";
+
 import { DEFAULT_SETTINGS } from "../utils/settings.js";
-import type { TSESLint } from "@typescript-eslint/utils";
 
 const SOURCE_FILES = ["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"];
 
-export function createConfigs(plugin: TSESLint.FlatConfig.Plugin) {
-  const recommended = {
+export type ReactRouterConfig<TRules extends Linter.RulesRecord = Linter.RulesRecord> =
+  Omit<Linter.Config<TRules>, "rules"> & {
+    rules: TRules;
+  };
+
+export type ReactRouterConfigs = {
+  recommended: ReactRouterConfig;
+  strict: ReactRouterConfig;
+  all: ReactRouterConfig;
+  rsc: ReactRouterConfig;
+  "flat/recommended": ReactRouterConfig;
+  "flat/strict": ReactRouterConfig;
+  "flat/all": ReactRouterConfig;
+  "flat/rsc": ReactRouterConfig;
+};
+
+export function createConfigs(plugin: ESLint.Plugin): ReactRouterConfigs {
+  const recommended: ReactRouterConfig = {
     name: "react-router/recommended",
     files: SOURCE_FILES,
     plugins: { "react-router": plugin },
@@ -18,9 +35,9 @@ export function createConfigs(plugin: TSESLint.FlatConfig.Plugin) {
       "react-router/no-conflicting-route-paths": "error",
       "react-router/no-action-only-routes": "warn",
     },
-  } as const;
+  };
 
-  const strict = {
+  const strict: ReactRouterConfig = {
     name: "react-router/strict",
     files: SOURCE_FILES,
     plugins: { "react-router": plugin },
@@ -52,9 +69,9 @@ export function createConfigs(plugin: TSESLint.FlatConfig.Plugin) {
       "react-router/require-route-error-boundary": "error",
       "react-router/prefer-link-for-internal-navigation": "warn",
     },
-  } as const;
+  };
 
-  const all = {
+  const all: ReactRouterConfig = {
     name: "react-router/all",
     files: SOURCE_FILES,
     plugins: { "react-router": plugin },
@@ -62,12 +79,12 @@ export function createConfigs(plugin: TSESLint.FlatConfig.Plugin) {
     rules: Object.fromEntries(
       Object.keys(plugin.rules ?? {}).map((ruleName) => [
         `react-router/${ruleName}`,
-        "warn",
+        "warn" as const,
       ]),
     ),
-  } as const;
+  };
 
-  const rsc = {
+  const rsc: ReactRouterConfig = {
     name: "react-router/rsc",
     files: SOURCE_FILES,
     plugins: { "react-router": plugin },
@@ -75,7 +92,7 @@ export function createConfigs(plugin: TSESLint.FlatConfig.Plugin) {
     rules: {
       "react-router/no-conflicting-route-exports": ["error", { rsc: true }],
     },
-  } as const;
+  };
 
   return {
     recommended,

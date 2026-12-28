@@ -18,6 +18,13 @@ ruleTester.run("valid-route-params", rule, {
         {
           messageId: "invalidRouteParam",
           data: { name: "teamID", declared: "'teamId'" },
+          suggestions: [
+            {
+              messageId: "replaceParam",
+              data: { name: "teamID", candidate: "teamId" },
+              output: `export function loader({ params }) { return params.teamId; }`,
+            },
+          ],
         },
       ],
     },
@@ -29,6 +36,43 @@ ruleTester.run("valid-route-params", rule, {
         {
           messageId: "invalidRouteParam",
           data: { name: "teamID", declared: "'teamId'" },
+          suggestions: [
+            {
+              messageId: "replaceParam",
+              data: { name: "teamID", candidate: "teamId" },
+              output: `export function loader({ params: { teamId: teamID } }) { return teamID; }`,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      filename: "app/routes/team.tsx",
+      code: `export function loader({ params: { teamID: id } }) { return id; }`,
+      options: [{ routePath: "/teams/:teamId" }],
+      errors: [
+        {
+          messageId: "invalidRouteParam",
+          data: { name: "teamID", declared: "'teamId'" },
+          suggestions: [
+            {
+              messageId: "replaceParam",
+              data: { name: "teamID", candidate: "teamId" },
+              output: `export function loader({ params: { teamId: id } }) { return id; }`,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      filename: "app/routes/team.tsx",
+      code: `export function loader({ params }) { return params.unrelatedParam; }`,
+      options: [{ routePath: "/teams/:teamId" }],
+      errors: [
+        {
+          messageId: "invalidRouteParam",
+          data: { name: "unrelatedParam", declared: "'teamId'" },
+          suggestions: [],
         },
       ],
     },

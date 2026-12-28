@@ -2,7 +2,7 @@ import type { TSESTree } from "@typescript-eslint/utils";
 
 import { createRule } from "../utils/create-rule.js";
 import { getHydrationAssignment, getRouteModuleExports } from "../utils/route-module.js";
-import { matchesPattern, relativeFilename } from "../utils/settings.js";
+import { matchesAnyPattern, relativeFilename } from "../utils/settings.js";
 
 type Options = [
   {
@@ -60,10 +60,7 @@ export default createRule<Options, "missingHydrateFallback">({
         const options = context.options[0] ?? {};
         const filename = relativeFilename(context);
         const allowFiles = [...(options.allow ?? []), ...(options.allowFiles ?? [])];
-        if (
-          filename !== undefined &&
-          allowFiles.some((pattern) => matchesPattern(filename, pattern))
-        ) {
+        if (matchesAnyPattern(filename, allowFiles)) {
           return;
         }
 

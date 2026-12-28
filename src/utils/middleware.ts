@@ -128,11 +128,3 @@ export function walkMiddlewareBody(
 
   for (const statement of body.body) visit(statement, false);
 }
-
-export function resolveMiddlewareFunction(
-  program: TSESTree.Program,
-  exports: ModuleExports,
-  name: "middleware" | "clientMiddleware",
-): MiddlewareFunction | undefined {
-  return getMiddlewareFunctions(program, exports, name)[0];
-}

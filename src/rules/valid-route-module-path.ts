@@ -2,6 +2,7 @@ import path from "node:path";
 
 import type { TSESTree } from "@typescript-eslint/utils";
 
+import { propertyName, staticString } from "../utils/ast.js";
 import { createRule } from "../utils/create-rule.js";
 import { resolveRouteModule } from "../utils/path-resolution.js";
 import { analyzeProjectRouteConfig } from "../utils/project-route-config.js";
@@ -19,21 +20,6 @@ type HelperKind = "route" | "index" | "layout";
 interface HelperReference {
   kind: HelperKind;
   baseDirectory?: string;
-}
-
-function staticString(node: TSESTree.Node | undefined): string | undefined {
-  if (!node) return undefined;
-  if (node.type === "Literal" && typeof node.value === "string") return node.value;
-  if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
-    return node.quasis[0]?.value.cooked ?? "";
-  }
-  return undefined;
-}
-
-function propertyName(node: TSESTree.Node): string | undefined {
-  if (node.type === "Identifier") return node.name;
-  if (node.type === "Literal" && typeof node.value === "string") return node.value;
-  return undefined;
 }
 
 function helperFromCall(

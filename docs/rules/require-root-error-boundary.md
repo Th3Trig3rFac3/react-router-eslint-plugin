@@ -47,7 +47,7 @@ alone does not change `rootRoute`; configure the root pattern explicitly.
 ## Configuration and references
 
 Presets: `recommended` (`error`), `strict` (`error`), `all` (`warn`). See the
-[preset activation and shared settings reference](../README.md) for required
+[preset activation and shared settings reference](../../README.md) for required
 options and analysis limits. No autofix or editor suggestion is provided.
 
 Framework reference: [React Router documentation](https://reactrouter.com/how-to/error-boundary).

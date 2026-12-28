@@ -11,7 +11,7 @@ import { resolveRouteModule } from "../utils/path-resolution.js";
 import { getRouteModuleExports } from "../utils/route-module.js";
 import {
   isRouteConfigFile,
-  matchesPattern,
+  matchesAnyPattern,
   relativeFilename,
 } from "../utils/settings.js";
 
@@ -80,9 +80,8 @@ export default createRule<Options, "missingOutlet">({
         const wrappers = new Set(options.wrapperComponents ?? []);
         const filename = relativeFilename(context);
         if (
-          filename &&
-          options.files?.some((pattern) => matchesPattern(filename, pattern)) &&
-          !options.allowFiles?.some((pattern) => matchesPattern(filename, pattern))
+          matchesAnyPattern(filename, options.files) &&
+          !matchesAnyPattern(filename, options.allowFiles)
         ) {
           const exports = getRouteModuleExports(context, program);
           const info = exports && getExport(exports, "default");

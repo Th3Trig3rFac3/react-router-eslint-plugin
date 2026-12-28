@@ -16,7 +16,17 @@ ruleTester.run("no-action-form-default-method", rule, {
     {
       filename: "app/routes/edit.tsx",
       code: `export const action = () => null; export default function Edit() { return <Form />; }`,
-      errors: [{ messageId: "missingMethod" }],
+      errors: [
+        {
+          messageId: "missingMethod",
+          suggestions: [
+            {
+              messageId: "addPostMethod",
+              output: `export const action = () => null; export default function Edit() { return <Form method="post" />; }`,
+            },
+          ],
+        },
+      ],
     },
   ],
 });

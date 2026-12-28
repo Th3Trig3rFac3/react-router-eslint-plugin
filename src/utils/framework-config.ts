@@ -48,7 +48,7 @@ function resolveConstants(
 function objectProperty(
   object: TSESTree.ObjectExpression,
   name: string,
-): TSESTree.Property | undefined {
+): TSESTree.ObjectExpressionProperty | undefined {
   // Spreads and computed keys can overwrite a literal property at runtime.
   // Leave the object unknown instead of reporting from an ambiguous value.
   if (
@@ -62,7 +62,7 @@ function objectProperty(
   }
 
   const matches = object.properties.filter(
-    (property): property is TSESTree.Property =>
+    (property): property is TSESTree.ObjectExpressionProperty =>
       property.type === "Property" && propertyName(property.key) === name,
   );
   return matches.length === 1 ? matches[0] : undefined;
@@ -79,10 +79,7 @@ export function getObjectConfigValue(
   if (!property || property.method || property.kind !== "init") return undefined;
   return {
     node: property,
-    value:
-      property.value.type === "AssignmentPattern"
-        ? property.value.right
-        : resolveConstants(program, property.value),
+    value: resolveConstants(program, property.value),
   };
 }
 

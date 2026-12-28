@@ -46,5 +46,3 @@ export interface ModuleExports {
   default?: ExportInfo;
   hasExportAll: boolean;
 }
-
-export type RuleFileNode = TSESTree.Program;

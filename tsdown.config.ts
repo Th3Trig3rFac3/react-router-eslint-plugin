@@ -7,7 +7,7 @@ export default defineConfig({
   checks: { legacyCjs: false },
   dts: true,
   clean: true,
-  sourcemap: true,
+  sourcemap: false,
   outDir: "dist",
   platform: "node",
   fixedExtension: false,

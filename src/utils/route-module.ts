@@ -1,6 +1,6 @@
 import type { TSESLint, TSESTree } from "@typescript-eslint/utils";
 
-import { findLocalDeclaration, walkNode } from "./ast.js";
+import { findLocalDeclaration, propertyName, unwrap, walkNode } from "./ast.js";
 import { collectExports } from "./exports.js";
 import { getSettings, isLikelyRouteModule } from "./settings.js";
 
@@ -54,29 +54,6 @@ export function collectReachableBindingNames(
     });
   }
   return reachable;
-}
-
-export function isHydrationEnabled(program: TSESTree.Program): boolean {
-  return getHydrationAssignment(program) !== undefined;
-}
-
-function unwrap(node: TSESTree.Node): TSESTree.Node {
-  if (
-    node.type === "TSAsExpression" ||
-    node.type === "TSTypeAssertion" ||
-    node.type === "TSSatisfiesExpression" ||
-    node.type === "TSNonNullExpression" ||
-    node.type === "ChainExpression"
-  ) {
-    return unwrap(node.expression);
-  }
-  return node;
-}
-
-function propertyName(node: TSESTree.Node): string | undefined {
-  if (node.type === "Identifier") return node.name;
-  if (node.type === "Literal" && typeof node.value === "string") return node.value;
-  return undefined;
 }
 
 export function getHydrationAssignment(

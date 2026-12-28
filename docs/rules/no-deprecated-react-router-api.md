@@ -22,8 +22,12 @@ project policy.
 
 ## Configuration and references
 
-Presets: `strict` (`warn`), `all` (`warn`). See the
-[preset activation and shared settings reference](../README.md) for required
-options and analysis limits. No autofix or editor suggestion is provided.
+Presets: `strict` (`warn`), `all` (`warn`). Provides editor suggestions when a
+table entry defines a valid identifier `replacement`: replace `ns.<old>` with
+`ns.<new>`, alias `import { <old> }` as `<new> as <old>`, and rename the
+import plus all safe references when there are no shadowing or shorthand/export
+conflicts. See the
+[preset activation and shared settings reference](../../README.md) for required
+options and analysis limits.
 
 Framework reference: [React Router documentation](https://reactrouter.com/changelog).
