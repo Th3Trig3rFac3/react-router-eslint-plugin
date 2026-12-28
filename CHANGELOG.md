@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.1.2
+
+### Changed
+
+- **Release Patch**: Bumped package version to `1.1.2` to publish a clean npm release after fixing Trusted Publishing configuration.
+
 ## 1.1.1
 
 ### Fixed
