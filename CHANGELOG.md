@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.1.1
+
+### Fixed
+
+- **npm OIDC Trusted Publishing Workflow**: Removed `registry-url` from `actions/setup-node` in `.github/workflows/release.yml` so it no longer injects an unresolved `_authToken=${NODE_AUTH_TOKEN}` into `.npmrc` during OIDC provenance publishing.
+
 ## 1.1.0
 
 ### Added

@@ -1,6 +1,6 @@
 # Compatibility baseline
 
-**Configured `1.1.0` toolchain targets:** ESLint `10.17.0` (`eslint: ^10.17.0`), TypeScript ESLint parser `8.77.0` (`@typescript-eslint/parser: ^8.77.0`, optional peer dependency), pnpm `^12.31.0`; CI `eslint-boundary` targets `10.4.0` and `10.17.0`
+**Configured `1.1.1` toolchain targets:** ESLint `10.17.0` (`eslint: ^10.17.0`), TypeScript ESLint parser `8.77.0` (`@typescript-eslint/parser: ^8.77.0`, optional peer dependency), pnpm `^12.31.0`; CI `eslint-boundary` targets `10.4.0` and `10.17.0`
 
 **Historical upstream lookup:** 2026-10-26
 
